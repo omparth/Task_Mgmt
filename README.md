@@ -4,6 +4,13 @@ A practical, role-based Task Management System built with MongoDB, Express.js, R
 
 ---
 
+## Live Deployment
+
+- **Frontend:** https://task-mgmt-frontend-one.vercel.app
+- **Backend API:** https://task-mgmt-backend-tan.vercel.app/api
+
+---
+
 ## Features
 
 - **Authentication & Security**: User registration (Employee role), login, JWT authentication, and `bcryptjs` password hashing.
@@ -56,7 +63,9 @@ task_Mgmt/
 │   ├── vercel.json
 │   └── package.json
 ├── server/
-│   ├── config/             # MongoDB connection
+│   ├── api/
+│   │   └── index.js        # Vercel serverless Express entry point
+│   ├── config/             # Cached MongoDB connection
 │   ├── controllers/        # Route handlers
 │   ├── middleware/         # JWT auth, RBAC, validation, error handling
 │   ├── models/             # User and Task Mongoose schemas
@@ -65,8 +74,9 @@ task_Mgmt/
 │   ├── validators/         # express-validator rules
 │   ├── .env.example
 │   ├── app.js
+│   ├── package.json
 │   ├── server.js
-│   └── package.json
+│   └── vercel.json         # Vercel serverless rewrites
 ├── postman/
 │   ├── Task_Management_System.postman_collection.json
 │   └── Task_Management_System.postman_environment.json
@@ -136,7 +146,7 @@ VITE_API_URL=http://localhost:5000/api
 
 1. Create a free cluster in [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
 2. Under **Database Access**, create a database user with read/write permissions.
-3. Under **Network Access**, add your IP address (or `0.0.0.0/0` when deploying to Render).
+3. Under **Network Access**, add your IP address (or `0.0.0.0/0` when deploying to Vercel or Render).
 4. Click **Connect → Drivers** to copy your connection string and set it as `MONGODB_URI` in `server/.env` (never commit `.env` or credentials to Git).
 
 ---
@@ -205,7 +215,7 @@ The React app starts on `http://localhost:5173`.
 ## Application Architecture
 
 1. **Client (`client/`)**: A React single-page application using `AuthContext` for JWT session management and `ProtectedRoute` for role-based navigation. A centralized Axios instance (`src/services/api.js`) attaches `Authorization: Bearer <token>` to outgoing requests and clears expired sessions on `401` responses.
-2. **Server (`server/`)**: An Express REST API layered cleanly into routes, `express-validator` schemas, authentication/RBAC middleware (`protect`, `authorize`), controllers, and Mongoose models (`User`, `Task`).
+2. **Server (`server/`)**: An Express REST API layered cleanly into routes, `express-validator` schemas, authentication/RBAC middleware (`protect`, `authorize`), controllers, and Mongoose models (`User`, `Task`). An `/api` middleware in `app.js` awaits a cached Mongoose connection (`global._mongooseCache` in `config/db.js`), supporting both traditional Node execution (`server.js`) and Vercel serverless deployment (`api/index.js`).
 3. **Database (MongoDB)**: Stores `users` (with `bcryptjs` hashed passwords) and `tasks` (referencing `User` via `assignedTo` and `createdBy`), indexed on `assignedTo`, `status`, `priority`, and `title`.
 
 ---
@@ -215,23 +225,26 @@ The React app starts on `http://localhost:5173`.
 ### 1. Push Repository to GitHub
 Initialize Git (if not already initialized) and push the project to GitHub. Ensure `.env` files remain excluded via `.gitignore`.
 
-### 2. Deploy Backend on Render
-1. Create a new **Web Service** on Render connected to your GitHub repository (or use the included `render.yaml` Blueprint).
-2. Set **Root Directory** to `server`.
-3. Set **Build Command** to `npm install` and **Start Command** to `npm start`.
-4. Add environment variables in Render:
+### 2. Deploy Backend on Vercel (Serverless) or Render
+
+#### Option A: Deploy Backend on Vercel
+1. Import your GitHub repository into Vercel as a **Backend** project and set **Root Directory** to `server`.
+2. Vercel uses `server/vercel.json` and `server/api/index.js` to route all requests through the Express app.
+3. Add environment variables in Vercel:
    - `NODE_ENV=production`
    - `MONGODB_URI=<your-mongodb-atlas-uri>`
    - `JWT_SECRET=<strong-random-secret>`
    - `JWT_EXPIRES_IN=7d`
-   - `CLIENT_URL=<your-vercel-frontend-url>` (e.g., `https://your-app.vercel.app`)
-   - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for seeding)
-5. After deploy, open the Render **Shell** once and run `npm run seed:admin` to create the initial Admin user in MongoDB Atlas.
+   - `CLIENT_URL=<your-vercel-frontend-url>` (set/update after step 3)
+4. Seed the initial Admin account in MongoDB Atlas once locally by setting `MONGODB_URI` and `ADMIN_*` in `server/.env` and running `npm run seed:admin` inside `server/`.
+
+#### Option B: Deploy Backend on Render
+1. Create a **Web Service** on Render connected to your GitHub repository (or use `render.yaml`) with **Root Directory** `server`, **Build Command** `npm install`, and **Start Command** `npm start`.
+2. Add `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CLIENT_URL`, and `ADMIN_*` environment variables, then run `npm run seed:admin` in the Render **Shell**.
 
 ### 3. Deploy Frontend on Vercel
-1. Import the same GitHub repository into Vercel.
-2. Set **Root Directory** to `client`.
-3. Vercel automatically detects Vite (`npm run build`, output directory `dist`) and uses `client/vercel.json` for SPA route rewrites.
-4. Set environment variable:
-   - `VITE_API_URL=https://<your-render-service>.onrender.com/api`
-5. Deploy, then verify `CLIENT_URL` on Render matches your live Vercel domain.
+1. Import the same GitHub repository into Vercel as a **Frontend** project and set **Root Directory** to `client`.
+2. Vercel detects Vite (`npm run build`, output directory `dist`) and uses `client/vercel.json` for SPA route rewrites.
+3. Set environment variable:
+   - `VITE_API_URL=https://<your-backend-domain>/api`
+4. Deploy, then verify `CLIENT_URL` on your backend matches your live frontend Vercel domain.
