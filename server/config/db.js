@@ -17,6 +17,10 @@ const connectDB = async () => {
     return mongoose.connection;
   }
 
+  if (mongoose.connection.readyState === 0 || mongoose.connection.readyState === 3) {
+    cached.promise = null;
+  }
+
   if (!cached.promise) {
     cached.promise = mongoose
       .connect(mongoUri, {
